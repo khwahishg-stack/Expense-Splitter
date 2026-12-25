@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: roomsplit
+    runtime: python
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: gunicorn --chdir backend "app:create_app()" --bind 0.0.0.0:$PORT
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: JWT_COOKIE_SECURE
+        value: "true"
+      - key: JWT_COOKIE_SAMESITE
+        value: Lax
+      - key: DATABASE_URL
+        fromDatabase:
+          name: roomsplit-db
+          property: connectionString
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM_EMAIL
+        sync: false
+      - key: APP_URL
+        sync: false
+
+databases:
+  - name: roomsplit-db
+    plan: free
