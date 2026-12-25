@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="RoomSplit — Hostel Expense Management and Bill Splitting Application">
+    <title>RoomSplit — Hostel Expense Management &amp; Bill Splitting</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+</head>
+
+<body>
+    <!-- Skip link for keyboard accessibility -->
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+
+    <!-- Toast Notifications Region -->
+    <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Confirmation & Partial Settlement Modal -->
+    <div id="confirm-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title"
+        aria-describedby="modal-message" hidden>
+        <div class="modal-dialog card">
+            <header class="modal-header">
+                <h2 id="modal-title">Confirm Action</h2>
+                <button type="button" id="modal-close-btn" class="icon-btn icon-btn-small"
+                    aria-label="Close dialog">&times;</button>
+            </header>
+            <p id="modal-message" class="modal-message"></p>
+            <div id="modal-amount-group" class="form-group" hidden>
+                <label for="modal-settle-amount">Settlement Amount (<span id="modal-currency-symbol">&#8377;</span>)</label>
+                <input type="number" id="modal-settle-amount" name="settle_amount" step="0.01" min="0.01">
+                <p id="modal-amount-error" class="field-error" role="alert" hidden></p>
+            </div>
+            <footer class="modal-actions">
+                <button type="button" id="modal-cancel-btn" class="btn btn-outline">Cancel</button>
+                <button type="button" id="modal-confirm-btn" class="btn btn-primary">Confirm</button>
+            </footer>
+        </div>
+    </div>
+
+    <!-- Edit Group Modal (Creator Only) -->
+    <div id="edit-group-modal" class="modal-backdrop" role="dialog" aria-modal="true"
+        aria-labelledby="edit-group-modal-title" hidden>
+        <div class="modal-dialog card">
+            <header class="modal-header">
+                <h2 id="edit-group-modal-title">Edit Group</h2>
+                <button type="button" id="edit-group-close-btn" class="icon-btn icon-btn-small"
+                    aria-label="Close edit group dialog">&times;</button>
+            </header>
+
+            <p id="edit-group-error" class="form-error" role="alert" hidden></p>
+
+            <form id="edit-group-form" class="standard-form" novalidate>
+                <div class="form-group">
+                    <label for="edit-group-name-input">Group Name</label>
+                    <input type="text" id="edit-group-name-input" name="group_name" minlength="2" maxlength="120"
+                        required>
+                    <p id="edit-group-name-error" class="field-error" role="alert" hidden></p>
+                </div>
+
+                <div class="form-group">
+                    <label for="edit-group-description-input">Group Description</label>
+                    <textarea id="edit-group-description-input" name="group_description" rows="2"
+                        maxlength="500"></textarea>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" id="edit-group-cancel-btn" class="btn btn-outline">Close</button>
+                    <button type="submit" id="edit-group-save-btn" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+
+            <section class="group-subpanel" aria-labelledby="edit-group-members-heading">
+                <h3 id="edit-group-members-heading">Members</h3>
+                <p id="edit-group-member-error" class="form-error" role="alert" hidden></p>
+                <ul id="edit-group-members-list" class="member-list"></ul>
+
+                <form id="edit-group-add-member-form" class="standard-form" novalidate>
+                    <div class="member-add-grid">
+                        <div class="form-group">
+                            <label for="edit-member-name-input">Member Name</label>
+                            <input type="text" id="edit-member-name-input" name="member_name"
+                                placeholder="e.g., Rohan Verma">
+                        </div>
+                        <div class="form-group">
+                            <label for="edit-member-email-input">Member Email</label>
+                            <input type="email" id="edit-member-email-input" name="member_email"
+                                placeholder="e.g., rohan@hostel.edu">
+                        </div>
+                        <div class="member-add-action">
+                            <button type="submit" id="edit-add-member-btn" class="btn btn-secondary">Add</button>
+                        </div>
+                    </div>
+                </form>
+            </section>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- A. AUTHENTICATION SECTION (LOGIN & REGISTRATION)                    -->
+    <!-- =================================================================== -->
+    <section id="auth-section" class="auth-container" aria-label="User Authentication">
+        <header class="auth-header">
+            <h1 class="brand-title">RoomSplit</h1>
+            <p class="brand-subtitle">Hostel Expense Management &amp; Bill Splitting</p>
+        </header>
+
+        <!-- Login Interface -->
+        <article id="login-section" class="card auth-card" aria-labelledby="login-heading">
+            <h2 id="login-heading" tabindex="-1">Login to Your Account</h2>
+            <p class="section-description">Sign in to manage hostel groups, shared bills, and settlements.</p>
+
+            <p id="login-form-error" class="form-error" role="alert" hidden></p>
+
+            <form id="login-form" class="auth-form" action="#dashboard" method="post" aria-label="Login Form" novalidate>
+                <div class="form-group">
+                    <label for="login-email">Email Address</label>
+                    <input type="email" id="login-email" name="email" placeholder="e.g., student@hostel.edu"
+                        autocomplete="email" aria-describedby="login-email-error" required>
+                    <p id="login-email-error" class="field-error" role="alert" hidden></p>
+                </div>
+
+                <div class="form-group">
+                    <label for="login-password">Password</label>
+                    <div class="password-field-wrapper">
+                        <input type="password" id="login-password" name="password" placeholder="Enter your password"
+                            autocomplete="current-password" minlength="8" aria-describedby="login-password-error"
+                            required>
+                        <button type="button" class="password-toggle-btn" data-target="login-password"
+                            aria-label="Show password" aria-pressed="false">Show</button>
+                    </div>
+                    <p id="login-password-error" class="field-error" role="alert" hidden></p>
+                </div>
+
+                <button type="submit" id="login-submit-btn" class="btn btn-primary">Login</button>
+            </form>
+
+            <p class="auth-switch">
+                <a href="#forgot-password" class="auth-link">Forgot password?</a>
+            </p>
+
+            <div class="auth-demo-actions">
+                <button type="button" id="auth-load-sample-btn" class="btn btn-secondary btn-small">Load Sample
+                    Data</button>
+            </div>
+
+            <p class="auth-switch">
+                Don't have an account?
+                <a href="#register" class="auth-link">Create an account</a>
+            </p>
+        </article>
+
+        <!-- Registration Interface -->
+        <article id="register-section" class="card auth-card" aria-labelledby="register-heading" hidden>
+            <h2 id="register-heading" tabindex="-1">Create a RoomSplit Account</h2>
+            <p class="section-description">Register to start tracking shared expenses with your roommates.</p>
+
+            <p id="register-form-error" class="form-error" role="alert" hidden></p>
+
+            <form id="register-form" class="auth-form" action="#login" method="post" aria-label="Registration Form"
+                novalidate>
+                <div class="form-group">
+                    <label for="register-full-name">Full Name</label>
+                    <input type="text" id="register-full-name" name="full_name" placeholder="e.g., Aarav Sharma"
+                        autocomplete="name" minlength="2" aria-describedby="register-name-error" required>
+                    <p id="register-name-error" class="field-error" role="alert" hidden></p>
+                </div>
+
+                <div class="form-group">
+                    <label for="register-email">Email Address</label>
+                    <input type="email" id="register-email" name="email" placeholder="e.g., aarav@hostel.edu"
+                        autocomplete="email" aria-describedby="register-email-error" required>
+                    <p id="register-email-error" class="field-error" role="alert" hidden></p>
+                </div>
+
+                <div class="form-group">
+                    <label for="register-password">Password</label>
+                    <div class="password-field-wrapper">
+                        <input type="password" id="register-password" name="password"
+                            placeholder="Minimum 8 characters" autocomplete="new-password" minlength="8"
+                            aria-describedby="register-password-error" required>
+                        <button type="button" class="password-toggle-btn" data-target="register-password"
+                            aria-label="Show password" aria-pressed="false">Show</button>
+                    </div>
+                    <p id="register-password-error" class="field-error" role="alert" hidden></p>
+                </div>
+
+                <div class="form-group">
+                    <label for="register-confirm-password">Confirm Password</label>
+                    <div class="password-field-wrapper">
+                        <input type="password" id="register-confirm-password" name="confirm_password"
+                            placeholder="Re-enter your password" autocomplete="new-password" minlength="8"
+                            aria-describedby="register-confirm-error" required>
+                        <button type="button" class="password-toggle-btn" data-target="register-confirm-password"
+                            aria-label="Show password" aria-pressed="false">Show</button>
+                    </div>
+                    <p id="register-confirm-error" class="field-error" role="alert" hidden></p>
+                </div>
+
+                <button type="submit" id="register-submit-btn" class="btn btn-primary">Create Account</button>
+            </form>
+
+            <p class="auth-switch">
+                Already have an account?
+                <a href="#login" class="auth-link">Back to login</a>
+            </p>
+        </article>
+
+        <!-- Forgot Password Interface -->
+        <article id="forgot-password-section" class="card auth-card" aria-labelledby="forgot-password-heading" hidden>
+            <h2 id="forgot-password-heading" tabindex="-1">Forgot Password</h2>
+            <p class="section-description">Enter your email address and we'll send you a reset link if an account exists.</p>
+
+            <p id="forgot-password-error" class="form-error" role="alert" hidden></p>
+            <p id="forgot-password-success" class="section-description" role="status" hidden></p>
+
+            <form id="forgot-password-form" class="auth-form" action="#forgot-password" method="post"
+                aria-label="Forgot Password Form" novalidate>
+                <div class="form-group">
+                    <label for="forgot-email">Email Address</label>
+                    <input type="email" id="forgot-email" name="email" placeholder="e.g., student@hostel.edu"
+                        autocomplete="email" aria-describedby="forgot-email-error" required>
+                    <p id="forgot-email-error" class="field-error" role="alert" hidden></p>
+                </div>
+
+                <button type="submit" id="forgot-submit-btn" class="btn btn-primary">Send Reset Link</button>
+            </form>
+
+            <p class="auth-switch">
+                Remembered your password?
+                <a href="#login" class="auth-link">Back to login</a>
+            </p>
+        </article>
+
+        <!-- Reset Password Interface -->
+        <article id="reset-password-section" class="card auth-card" aria-labelledby="reset-password-heading" hidden>
+            <h2 id="reset-password-heading" tabindex="-1">Reset Your Password</h2>
+            <p class="section-description">Choose a new password (minimum 8 characters).</p>
+
+            <p id="reset-password-error" class="form-error" role="alert" hidden></p>
+            <p id="reset-password-success" class="section-description" role="status" hidden></p>
+
+            <form id="reset-password-form" class="auth-form" action="#login" method="post"
+                aria-label="Reset Password Form" novalidate>
+                <div class="form-group">
+                    <label for="reset-new-password">New Password</label>
+                    <div class="password-field-wrapper">
+                        <input type="password" id="reset-new-password" name="password"
+                            placeholder="Minimum 8 characters" autocomplete="new-password" minlength="8"
+                            aria-describedby="reset-new-password-error" required>
+                        <button type="button" class="password-toggle-btn" data-target="reset-new-password"
+                            aria-label="Show password" aria-pressed="false">Show</button>
+                    </div>
+                    <p id="reset-new-password-error" class="field-error" role="alert" hidden></p>
+                </div>
+
+                <div class="form-group">
+                    <label for="reset-confirm-password">Confirm New Password</label>
+                    <div class="password-field-wrapper">
+                        <input type="password" id="reset-confirm-password" name="confirm_password"
+                            placeholder="Re-enter your new password" autocomplete="new-password" minlength="8"
+                            aria-describedby="reset-confirm-password-error" required>
+                        <button type="button" class="password-toggle-btn" data-target="reset-confirm-password"
+                            aria-label="Show password" aria-pressed="false">Show</button>
+                    </div>
+                    <p id="reset-confirm-password-error" class="field-error" role="alert" hidden></p>
+                </div>
+
+                <button type="submit" id="reset-submit-btn" class="btn btn-primary">Reset Password</button>
+            </form>
+
+            <p class="auth-switch">
+                <a href="#login" class="auth-link">Back to login</a>
+            </p>
+        </article>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- MAIN APPLICATION SHELL                                              -->
+    <!-- =================================================================== -->
+    <div id="app-shell" class="app-layout" hidden>
+
+        <!-- Sidebar Navigation -->
+        <aside id="sidebar" class="sidebar" aria-label="Primary Sidebar">
+            <div class="sidebar-brand">
+                <a href="#dashboard" class="brand-logo">RoomSplit</a>
+            </div>
+
+            <nav class="sidebar-nav" aria-label="Main Navigation">
+                <ul class="nav-list">
+                    <li class="nav-item">
+                        <a href="#dashboard" class="nav-link" data-route="dashboard" aria-current="page">Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="#groups" class="nav-link" data-route="groups">My Groups</a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="#expenses" class="nav-link" data-route="expenses">All Expenses</a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="#balances" class="nav-link" data-route="balances">Balances</a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="#settle-up" class="nav-link" data-route="settle-up">Settle Up</a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="#profile" class="nav-link" data-route="profile">Profile</a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="#login" class="nav-link nav-link-logout">Logout</a>
+                    </li>
+                </ul>
+            </nav>
+        </aside>
+
+        <!-- Content Wrapper: Top Header + Main Workspace + Footer -->
+        <div class="app-content-wrapper">
+
+            <!-- Top Navigation Bar -->
+            <header id="top-navbar" class="top-header">
+                <div class="page-title-group">
+                    <h1 id="page-title" class="page-title">Dashboard</h1>
+                </div>
+
+                <form id="global-search-form" class="search-form" role="search" action="#dashboard" method="get">
+                    <label for="global-search-input" class="visually-hidden">Search expenses, groups, or members</label>
+                    <input type="search" id="global-search-input" name="search" class="search-input"
+                        placeholder="Search expenses, groups, or friends...">
+                </form>
+
+                <div class="top-header-actions">
+                    <div class="notifications-wrapper">
+                        <button type="button" id="notifications-btn" class="icon-btn" aria-label="View notifications"
+                            aria-expanded="false" aria-controls="notifications-dropdown">
+                            <span aria-hidden="true">&#128276;</span>
+                            <span id="notification-badge" class="notification-badge" hidden>0</span>
+                        </button>
+
+                        <section id="notifications-dropdown" class="notifications-dropdown card"
+                            aria-label="Notifications" hidden>
+                            <header class="notifications-header">
+                                <h3>Notifications</h3>
+                                <button type="button" id="mark-notifications-read-btn"
+                                    class="btn btn-outline btn-small">Mark all read</button>
+                            </header>
+                            <ul id="notifications-list" class="notifications-list"></ul>
+                            <p id="notifications-empty" class="empty-state" hidden>No notifications yet.</p>
+                        </section>
+                    </div>
+
+                    <a href="#profile" class="header-user-link" aria-label="Open user profile">
+                        <svg class="avatar-small" width="36" height="36" viewBox="0 0 36 36" role="img"
+                            aria-label="User avatar">
+                            <circle cx="18" cy="18" r="18"></circle>
+                            <text id="header-avatar-initials" x="18" y="23" text-anchor="middle" fill="#FFFFFF"
+                                font-size="14">RS</text>
+                        </svg>
+                        <span id="header-user-name" class="header-user-name">User</span>
+                    </a>
+                </div>
+            </header>
+
+            <!-- Main Content Area -->
+            <main id="main-content" class="main-workspace">
+
+                <!-- Global Search Results Panel -->
+                <section id="search-results-section" class="card search-results-card"
+                    aria-labelledby="search-results-heading" hidden>
+                    <header class="card-header">
+                        <h2 id="search-results-heading">Search Results</h2>
+                        <button type="button" id="clear-search-btn" class="btn btn-outline btn-small">Clear
+                            Search</button>
+                    </header>
+                    <div id="search-results-content" class="search-results-grid"></div>
+                </section>
+
+                <!-- =========================================================== -->
+                <!-- B. MAIN DASHBOARD SECTION                                   -->
+                <!-- =========================================================== -->
+                <section id="dashboard-section" class="page-section" aria-labelledby="dashboard-heading" hidden>
+                    <header class="section-header section-header-row">
+                        <div>
+                            <h2 id="dashboard-heading" tabindex="-1">Dashboard Overview</h2>
+                            <p class="section-subtitle">Track group spending, current balances, and recent hostel
+                                activity.</p>
+                        </div>
+                        <button type="button" id="dashboard-load-sample-btn" class="btn btn-secondary btn-small">Load
+                            Sample Data</button>
+                    </header>
+
+                    <!-- Summary Cards -->
+                    <section class="summary-cards-grid" aria-label="Financial Summary">
+                        <article class="card summary-card summary-card--total">
+                            <h3 class="summary-label">Total Group Expenses</h3>
+                            <p id="summary-total-expenses" class="summary-value">&#8377;0.00</p>
+                            <p class="summary-meta">Across your groups</p>
+                        </article>
+
+                        <article class="card summary-card summary-card--owe">
+                            <h3 class="summary-label">You Owe</h3>
+                            <p id="summary-you-owe" class="summary-value balance-negative">&#8377;0.00</p>
+                            <p class="summary-meta">Pending payable amount</p>
+                        </article>
+
+                        <article class="card summary-card summary-card--owed">
+                            <h3 class="summary-label">You Are Owed</h3>
+                            <p id="summary-you-are-owed" class="summary-value balance-positive">&#8377;0.00</p>
+                            <p class="summary-meta">Pending receivable amount</p>
+                        </article>
+
+                        <article class="card summary-card summary-card--groups">
+                            <h3 class="summary-label">Active Groups</h3>
+                            <p id="summary-active-groups" class="summary-value">0</p>
+                            <p class="summary-meta">Groups currently active</p>
+                        </article>
+                    </section>
+
+                    <!-- Quick Actions -->
+                    <section class="card quick-actions-section" aria-labelledby="quick-actions-heading">
+                        <h3 id="quick-actions-heading">Quick Actions</h3>
+                        <div class="quick-actions-list">
+                            <button type="button" id="quick-create-group-btn" class="btn btn-primary">Create
+                                Group</button>
+                            <button type="button" id="quick-add-expense-btn" class="btn btn-secondary">Add
+                                Expense</button>
+                            <button type="button" id="quick-settle-up-btn" class="btn btn-outline">Settle Up</button>
+                        </div>
+                    </section>
+
+                    <!-- Recent Expenses -->
+                    <section class="card table-card" aria-labelledby="recent-expenses-heading">
+                        <header class="card-header">
+                            <h3 id="recent-expenses-heading">Recent Expenses</h3>
+                            <a href="#expenses" class="card-header-link">View all expenses</a>
+                        </header>
+
+                        <p id="recent-expenses-empty" class="empty-state" hidden>No expenses recorded yet. Add an
+                            expense or load sample data to get started.</p>
+
+                        <table id="recent-expenses-table" class="data-table" aria-label="Recent Expenses">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Expense Name</th>
+                                    <th scope="col">Group</th>
+                                    <th scope="col">Paid By</th>
+                                    <th scope="col">Date</th>
+                                    <th scope="col">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recent-expenses-tbody"></tbody>
+                        </table>
+                    </section>
+
+                    <!-- Recent Activity -->
+                    <section class="card activity-card" aria-labelledby="recent-activity-heading">
+                        <h3 id="recent-activity-heading">Recent Activity</h3>
+                        <p id="recent-activity-empty" class="empty-state" hidden>No activity yet.</p>
+                        <ul id="recent-activity-list" class="activity-list"></ul>
+                    </section>
+                </section>
+
+                <!-- =========================================================== -->
+                <!-- C. GROUP MANAGEMENT (MY GROUPS)                             -->
+                <!-- =========================================================== -->
+                <section id="groups-section" class="page-section" aria-labelledby="groups-heading" hidden>
+                    <header class="section-header">
+                        <h2 id="groups-heading" tabindex="-1">My Groups</h2>
+                        <p class="section-subtitle">Create shared groups, add members, and inspect group-wise
+                            balances.</p>
+                    </header>
+
+                    <!-- Create New Group Interface -->
+                    <article id="create-group-section" class="card form-card" aria-labelledby="create-group-heading">
+                        <h3 id="create-group-heading">Create a New Group</h3>
+
+                        <form id="create-group-form" class="standard-form" action="#groups" method="post"
+                            aria-label="Create Group Form" novalidate>
+                            <div class="form-group">
+                                <label for="group-name-input">Group Name</label>
+                                <input type="text" id="group-name-input" name="group_name"
+                                    placeholder="e.g., Hostel Room 204" aria-describedby="group-name-error" required>
+                                <p id="group-name-error" class="field-error" role="alert" hidden></p>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="group-category-select">Group Category</label>
+                                <select id="group-category-select" name="group_category"
+                                    aria-describedby="group-category-error" required>
+                                    <option value="">Select a category</option>
+                                    <option value="hostel">Hostel</option>
+                                    <option value="trip">Trip</option>
+                                    <option value="roommates">Roommates</option>
+                                    <option value="other">Other</option>
+                                </select>
+                                <p id="group-category-error" class="field-error" role="alert" hidden></p>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="group-description-input">Group Description</label>
+                                <textarea id="group-description-input" name="group_description" rows="3"
+                                    placeholder="Briefly describe what expenses this group tracks..."></textarea>
+                            </div>
+
+                            <fieldset class="form-fieldset">
+                                <legend>Add Group Members</legend>
+                                <div class="member-add-grid">
+                                    <div class="form-group">
+                                        <label for="new-member-name-input">Member Name</label>
+                                        <input type="text" id="new-member-name-input" name="member_name"
+                                            placeholder="e.g., Rohan Verma" aria-describedby="new-member-error">
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="new-member-input">Member Email</label>
+                                        <input type="email" id="new-member-input" name="member_email"
+                                            placeholder="e.g., rohan@hostel.edu" aria-describedby="new-member-error">
+                                    </div>
+                                    <div class="member-add-action">
+                                        <button type="button" id="add-member-btn" class="btn btn-secondary">Add
+                                            Member</button>
+                                    </div>
+                                </div>
+                                <p id="new-member-error" class="field-error" role="alert" hidden></p>
+
+                                <ul id="pending-members-list" class="member-chip-list" aria-label="Members to be added">
+                                </ul>
+                            </fieldset>
+
+                            <button type="submit" id="create-group-submit-btn" class="btn btn-primary">Create
+                                Group</button>
+                        </form>
+                    </article>
+
+                    <!-- Group Cards List -->
+                    <p id="groups-empty" class="empty-state card" hidden>No groups yet. Create your first group above
+                        or load sample data from the Dashboard.</p>
+                    <section id="groups-grid" class="groups-grid" aria-label="Your Groups List"></section>
+
+                    <!-- Individual Group Details View -->
+                    <article id="group-details-section" class="card group-details-card"
+                        aria-labelledby="group-details-heading" hidden>
+                        <header class="card-header">
+                            <div>
+                                <h3 id="group-details-heading" tabindex="-1">Group Details</h3>
+                                <p id="group-details-description" class="section-description"></p>
+                            </div>
+                            <div class="group-details-header-actions">
+                                <span id="group-details-category" class="badge category-badge"></span>
+                                <button type="button" id="edit-group-btn"
+                                    class="btn btn-secondary btn-small" hidden>Edit group</button>
+                                <button type="button" id="close-group-details-btn"
+                                    class="btn btn-outline btn-small">Back to Groups</button>
+                            </div>
+                        </header>
+
+                        <!-- View Group Members -->
+                        <section class="group-subpanel" aria-labelledby="group-members-heading">
+                            <h4 id="group-members-heading">Group Members</h4>
+                            <ul id="group-details-members-list" class="member-list"></ul>
+                        </section>
+
+                        <!-- View Group Expenses -->
+                        <section class="group-subpanel" aria-labelledby="group-expenses-heading">
+                            <h4 id="group-expenses-heading">Group Expenses</h4>
+                            <p id="group-details-expenses-empty" class="empty-state" hidden>No expenses in this group
+                                yet.</p>
+                            <table id="group-details-expenses-table" class="data-table" aria-label="Group Expenses">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Expense Title</th>
+                                        <th scope="col">Paid By</th>
+                                        <th scope="col">Date</th>
+                                        <th scope="col">Split Type</th>
+                                        <th scope="col">Amount</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="group-details-expenses-tbody"></tbody>
+                            </table>
+                        </section>
+
+                        <!-- View Group-Wise Balances -->
+                        <section class="group-subpanel" aria-labelledby="group-balances-heading">
+                            <h4 id="group-balances-heading">Group-Wise Member Balances</h4>
+                            <table id="group-details-balances-table" class="data-table"
+                                aria-label="Group Member Balances">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Member</th>
+                                        <th scope="col">Status</th>
+                                        <th scope="col">Net Balance</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="group-details-balances-tbody"></tbody>
+                            </table>
+                        </section>
+                    </article>
+                </section>
+
+                <!-- =========================================================== -->
+                <!-- D. EXPENSE MANAGEMENT (ALL EXPENSES & ADD EXPENSE)          -->
+                <!-- =========================================================== -->
+                <section id="expenses-section" class="page-section" aria-labelledby="expenses-heading" hidden>
+                    <header class="section-header">
+                        <h2 id="expenses-heading" tabindex="-1">All Expenses</h2>
+                        <p class="section-subtitle">View recorded expenses and add new bills with flexible split
+                            methods.</p>
+                    </header>
+
+                    <!-- Add Expense Interface -->
+                    <article id="add-expense-section" class="card form-card" aria-labelledby="add-expense-heading">
+                        <h3 id="add-expense-heading">Add New Expense</h3>
+
+                        <form id="add-expense-form" class="standard-form" action="#expenses" method="post"
+                            aria-label="Add Expense Form" novalidate>
+                            <div class="form-group">
+                                <label for="expense-name-input">Expense Name</label>
+                                <input type="text" id="expense-name-input" name="expense_name"
+                                    placeholder="e.g., Monthly Electricity Bill" aria-describedby="expense-name-error"
+                                    required>
+                                <p id="expense-name-error" class="field-error" role="alert" hidden></p>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="expense-amount-input">Total Amount (<span
+                                        id="expense-currency-symbol">&#8377;</span>)</label>
+                                <input type="number" id="expense-amount-input" name="total_amount" placeholder="0.00"
+                                    step="0.01" min="0.01" aria-describedby="expense-amount-error" required>
+                                <p id="expense-amount-error" class="field-error" role="alert" hidden></p>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="expense-group-select">Select Group</label>
+                                <select id="expense-group-select" name="group_id"
+                                    aria-describedby="expense-group-error" required>
+                                    <option value="">Choose a group</option>
+                                </select>
+                                <p id="expense-group-error" class="field-error" role="alert" hidden></p>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="expense-paid-by-select">Paid By</label>
+                                <select id="expense-paid-by-select" name="paid_by"
+                                    aria-describedby="expense-paid-by-error" required>
+                                    <option value="">Select the person who paid</option>
+                                </select>
+                                <p id="expense-paid-by-error" class="field-error" role="alert" hidden></p>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="expense-date-input">Date</label>
+                                <input type="date" id="expense-date-input" name="expense_date"
+                                    aria-describedby="expense-date-error" required>
+                                <p id="expense-date-error" class="field-error" role="alert" hidden></p>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="expense-description-input">Description</label>
+                                <textarea id="expense-description-input" name="description" rows="2"
+                                    placeholder="Optional notes or bill reference..."></textarea>
+                            </div>
+
+                            <!-- Select Participants Sharing the Expense -->
+                            <fieldset class="form-fieldset">
+                                <legend>Select Participants Sharing the Expense</legend>
+                                <div id="expense-participants-list" class="checkbox-group">
+                                    <p class="empty-state">Select a group first to choose participants.</p>
+                                </div>
+                                <p id="expense-participants-error" class="field-error" role="alert" hidden></p>
+                            </fieldset>
+
+                            <!-- Split Method Selection -->
+                            <fieldset class="form-fieldset">
+                                <legend>Split Method</legend>
+                                <div class="radio-group">
+                                    <div class="radio-item">
+                                        <input type="radio" id="split-method-equal" name="split_method" value="equal"
+                                            checked>
+                                        <label for="split-method-equal">Equal Split (divide equally among selected
+                                            participants)</label>
+                                    </div>
+                                    <div class="radio-item">
+                                        <input type="radio" id="split-method-exact" name="split_method" value="exact">
+                                        <label for="split-method-exact">Exact Split (enter exact amount each participant
+                                            owes)</label>
+                                    </div>
+                                    <div class="radio-item">
+                                        <input type="radio" id="split-method-percentage" name="split_method"
+                                            value="percentage">
+                                        <label for="split-method-percentage">Percentage Split (enter each participant's
+                                            percentage share)</label>
+                                    </div>
+                                </div>
+                            </fieldset>
+
+                            <!-- 1. Equal Split Fields -->
+                            <section id="equal-split-fields" class="split-panel" aria-labelledby="equal-split-heading">
+                                <h4 id="equal-split-heading">Equal Split Preview</h4>
+                                <p class="split-helper-text">The total amount is divided equally in paise with any
+                                    remainder distributed fairly across participants.</p>
+                                <div class="form-group">
+                                    <label for="equal-per-person-share">Share Per Participant</label>
+                                    <input type="text" id="equal-per-person-share" name="equal_share_preview" value=""
+                                        readonly>
+                                </div>
+                                <ul id="equal-split-preview-list" class="split-preview-list"></ul>
+                            </section>
+
+                            <!-- 2. Exact Split Fields -->
+                            <section id="exact-split-fields" class="split-panel" aria-labelledby="exact-split-heading"
+                                hidden>
+                                <h4 id="exact-split-heading">Exact Split Amounts</h4>
+                                <p id="exact-remaining-display" class="split-helper-text" aria-live="polite">Remaining:
+                                    &#8377;0.00</p>
+                                <div id="exact-split-inputs" class="split-inputs-grid"></div>
+                                <p id="exact-split-error" class="field-error" role="alert" hidden></p>
+                            </section>
+
+                            <!-- 3. Percentage Split Fields -->
+                            <section id="percentage-split-fields" class="split-panel"
+                                aria-labelledby="percentage-split-heading" hidden>
+                                <h4 id="percentage-split-heading">Percentage Split Shares</h4>
+                                <p id="percentage-total-display" class="split-helper-text" aria-live="polite">Total:
+                                    0.00% (must equal 100%)</p>
+                                <div id="percentage-split-inputs" class="split-inputs-grid"></div>
+                                <p id="percentage-split-error" class="field-error" role="alert" hidden></p>
+                            </section>
+
+                            <button type="submit" id="add-expense-submit-btn" class="btn btn-primary">Add
+                                Expense</button>
+                        </form>
+                    </article>
+
+                    <!-- All Expenses Table -->
+                    <article class="card table-card" aria-labelledby="all-expenses-table-heading">
+                        <header class="card-header">
+                            <h3 id="all-expenses-table-heading">Recorded Expenses</h3>
+                        </header>
+
+                        <div class="table-controls" aria-label="Filter and sort expenses">
+                            <div class="form-group">
+                                <label for="expense-filter-group">Filter by Group</label>
+                                <select id="expense-filter-group" name="filter_group">
+                                    <option value="all">All Groups</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="expense-filter-split">Filter by Split Type</label>
+                                <select id="expense-filter-split" name="filter_split">
+                                    <option value="all">All Split Types</option>
+                                    <option value="equal">Equal</option>
+                                    <option value="exact">Exact</option>
+                                    <option value="percentage">Percentage</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="expense-sort-select">Sort By</label>
+                                <select id="expense-sort-select" name="sort_expenses">
+                                    <option value="date-desc">Newest First</option>
+                                    <option value="date-asc">Oldest First</option>
+                                    <option value="amount-desc">Highest Amount</option>
+                                    <option value="amount-asc">Lowest Amount</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <p id="all-expenses-empty" class="empty-state" hidden>No matching expenses found.</p>
+
+                        <table id="all-expenses-table" class="data-table" aria-label="All Recorded Expenses">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Expense Title</th>
+                                    <th scope="col">Amount</th>
+                                    <th scope="col">Group</th>
+                                    <th scope="col">Paid By</th>
+                                    <th scope="col">Date</th>
+                                    <th scope="col">Split Type</th>
+                                    <th scope="col">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="all-expenses-tbody"></tbody>
+                        </table>
+                    </article>
+                </section>
+
+                <!-- =========================================================== -->
+                <!-- E. BALANCE MANAGEMENT (BALANCES)                            -->
+                <!-- =========================================================== -->
+                <section id="balances-section" class="page-section" aria-labelledby="balances-heading" hidden>
+                    <header class="section-header">
+                        <h2 id="balances-heading" tabindex="-1">Balances</h2>
+                        <p class="section-subtitle">Overview of receivables, payables, and member balances across
+                            groups.</p>
+                    </header>
+
+                    <!-- Current User Balance Summary (Coloured by Semantic Meaning) -->
+                    <section class="summary-cards-grid balances-summary-grid" aria-label="Your Balance Summary">
+                        <article class="card summary-card summary-card--owe">
+                            <h3 class="summary-label">Total You Owe</h3>
+                            <p id="balances-total-owe" class="summary-value balance-negative">&#8377;0.00</p>
+                            <p class="summary-meta">You owe money to group members</p>
+                        </article>
+
+                        <article class="card summary-card summary-card--owed">
+                            <h3 class="summary-label">Total Owed To You</h3>
+                            <p id="balances-total-owed" class="summary-value balance-positive">&#8377;0.00</p>
+                            <p class="summary-meta">Members owe money to you</p>
+                        </article>
+
+                        <article id="balances-net-card" class="card summary-card summary-card--neutral">
+                            <h3 class="summary-label">Net Balance</h3>
+                            <p id="balances-net-value" class="summary-value balance-zero">&#8377;0.00</p>
+                            <p id="balances-net-label" class="summary-meta">Settled</p>
+                        </article>
+                    </section>
+
+                    <!-- Individual Member Balances -->
+                    <article class="card table-card" aria-labelledby="individual-balances-heading">
+                        <h3 id="individual-balances-heading">Individual Member Balances</h3>
+                        <p id="individual-balances-empty" class="empty-state" hidden>No member balances to display.</p>
+
+                        <table id="individual-balances-table" class="data-table" aria-label="Individual Member Balances">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Member</th>
+                                    <th scope="col">Balance Status</th>
+                                    <th scope="col">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody id="individual-balances-tbody"></tbody>
+                        </table>
+                    </article>
+
+                    <!-- Group-Wise Balances -->
+                    <article class="card table-card" aria-labelledby="group-wise-balances-heading">
+                        <h3 id="group-wise-balances-heading">Group-Wise Balances</h3>
+                        <p id="group-wise-balances-empty" class="empty-state" hidden>No group balances to display.</p>
+
+                        <table id="group-wise-balances-table" class="data-table" aria-label="Group-Wise Balances">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Group Name</th>
+                                    <th scope="col">Category</th>
+                                    <th scope="col">Balance Status</th>
+                                    <th scope="col">Your Net Balance</th>
+                                </tr>
+                            </thead>
+                            <tbody id="group-wise-balances-tbody"></tbody>
+                        </table>
+                    </article>
+                </section>
+
+                <!-- =========================================================== -->
+                <!-- F. SETTLE-UP PAGE                                           -->
+                <!-- =========================================================== -->
+                <section id="settle-up-section" class="page-section" aria-labelledby="settle-up-heading" hidden>
+                    <header class="section-header">
+                        <h2 id="settle-up-heading" tabindex="-1">Settle Up</h2>
+                        <p class="section-subtitle">Review pending debts, simplified settlement suggestions, and
+                            completed payments.</p>
+                    </header>
+
+                    <!-- Pending Transactions -->
+                    <article class="card table-card" aria-labelledby="pending-transactions-heading">
+                        <h3 id="pending-transactions-heading">Pending Transactions</h3>
+                        <p id="pending-transactions-empty" class="empty-state" hidden>All group balances are settled.
+                        </p>
+
+                        <table id="pending-transactions-table" class="data-table"
+                            aria-label="Pending Debt Transactions">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Person Who Needs to Pay</th>
+                                    <th scope="col">Person Who Should Receive</th>
+                                    <th scope="col">Group</th>
+                                    <th scope="col">Amount to Transfer</th>
+                                    <th scope="col">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="pending-transactions-tbody"></tbody>
+                        </table>
+                    </article>
+
+                    <!-- Optimized Settlement Plan (Greedy Debt Simplification Display) -->
+                    <article id="optimized-settlement-section" class="card table-card"
+                        aria-labelledby="optimized-settlement-heading">
+                        <header class="card-header">
+                            <div>
+                                <h3 id="optimized-settlement-heading">Optimized Settlement Plan</h3>
+                                <p class="section-description">Minimized transfers computed via Greedy Debt
+                                    Simplification across your active balances.</p>
+                            </div>
+                        </header>
+
+                        <p id="optimized-settlement-empty" class="empty-state" hidden>No pending settlements required.
+                        </p>
+
+                        <table id="optimized-settlement-table" class="data-table"
+                            aria-label="Optimized Settlement Plan Transactions">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Step</th>
+                                    <th scope="col">Payer (Debtor)</th>
+                                    <th scope="col">Receiver (Creditor)</th>
+                                    <th scope="col">Simplified Amount</th>
+                                    <th scope="col">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="optimized-settlement-tbody"></tbody>
+                        </table>
+                    </article>
+
+                    <!-- Settlement History -->
+                    <article class="card table-card" aria-labelledby="settlement-history-heading">
+                        <h3 id="settlement-history-heading">Settlement History</h3>
+                        <p id="settlement-history-empty" class="empty-state" hidden>No completed settlements yet.</p>
+
+                        <table id="settlement-history-table" class="data-table"
+                            aria-label="Completed Settlements History">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Paid By</th>
+                                    <th scope="col">Received By</th>
+                                    <th scope="col">Group</th>
+                                    <th scope="col">Date Settled</th>
+                                    <th scope="col">Amount</th>
+                                    <th scope="col">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="settlement-history-tbody"></tbody>
+                        </table>
+                    </article>
+                </section>
+
+                <!-- =========================================================== -->
+                <!-- G. PROFILE PAGE                                             -->
+                <!-- =========================================================== -->
+                <section id="profile-section" class="page-section" aria-labelledby="profile-heading" hidden>
+                    <header class="section-header">
+                        <h2 id="profile-heading" tabindex="-1">Profile</h2>
+                        <p class="section-subtitle">Manage your personal details and account preferences.</p>
+                    </header>
+
+                    <!-- User Profile Summary Card -->
+                    <article class="card profile-card" aria-labelledby="profile-details-heading">
+                        <div class="profile-summary">
+                            <figure class="profile-avatar-wrapper">
+                                <svg class="avatar-large" width="80" height="80" viewBox="0 0 80 80" role="img"
+                                    aria-label="User profile avatar">
+                                    <circle cx="40" cy="40" r="40"></circle>
+                                    <text id="profile-avatar-initials" x="40" y="48" text-anchor="middle"
+                                        fill="#FFFFFF" font-size="26">RS</text>
+                                </svg>
+                                <figcaption class="visually-hidden">User avatar</figcaption>
+                            </figure>
+
+                            <div class="profile-info">
+                                <h3 id="profile-details-heading">User</h3>
+                                <p id="profile-email" class="profile-email"></p>
+                            </div>
+                        </div>
+
+                        <div class="profile-actions">
+                            <button type="button" id="edit-profile-btn" class="btn btn-primary">Edit Profile</button>
+                            <button type="button" id="profile-logout-btn" class="btn btn-danger">Logout</button>
+                        </div>
+                    </article>
+
+                    <!-- Account Settings -->
+                    <article class="card form-card" aria-labelledby="account-settings-heading">
+                        <h3 id="account-settings-heading">Account Settings</h3>
+
+                        <form id="account-settings-form" class="standard-form" action="#profile" method="post"
+                            aria-label="Account Settings Form" novalidate>
+                            <div class="form-group">
+                                <label for="settings-display-name">Display Name</label>
+                                <input type="text" id="settings-display-name" name="display_name"
+                                    placeholder="Enter your display name" aria-describedby="settings-name-error" required>
+                                <p id="settings-name-error" class="field-error" role="alert" hidden></p>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="settings-email">Email Address</label>
+                                <input type="email" id="settings-email" name="email"
+                                    placeholder="Enter your email address" aria-describedby="settings-email-error"
+                                    required>
+                                <p id="settings-email-error" class="field-error" role="alert" hidden></p>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="settings-currency">Preferred Currency</label>
+                                <select id="settings-currency" name="currency">
+                                    <option value="INR">INR (&#8377;)</option>
+                                    <option value="USD">USD ($)</option>
+                                    <option value="EUR">EUR (&euro;)</option>
+                                    <option value="GBP">GBP (&pound;)</option>
+                                </select>
+                            </div>
+
+                            <fieldset class="form-fieldset">
+                                <legend>Notification Preferences</legend>
+                                <div class="checkbox-item">
+                                    <input type="checkbox" id="notify-new-expense" name="notify_new_expense" checked>
+                                    <label for="notify-new-expense">Notify me when a new group expense is added</label>
+                                </div>
+                                <div class="checkbox-item">
+                                    <input type="checkbox" id="notify-settlement" name="notify_settlement" checked>
+                                    <label for="notify-settlement">Notify me when a member marks a transaction as
+                                        settled</label>
+                                </div>
+                            </fieldset>
+
+                            <button type="submit" id="save-settings-btn" class="btn btn-primary">Save Settings</button>
+                        </form>
+                    </article>
+                </section>
+
+            </main>
+
+            <!-- Footer -->
+            <footer id="app-footer" class="app-footer">
+                <p>RoomSplit &mdash; Hostel Expense Management &amp; Bill Splitting Application</p>
+            </footer>
+
+        </div>
+    </div>
+
+</body>
+
+</html>
